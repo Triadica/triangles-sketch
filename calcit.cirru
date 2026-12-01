@@ -139,7 +139,7 @@
                 show-list? $ .unwrap-or (get state :show-list?) false
                 focused $ focused-shape store
                 color-type $ :current-color-type store
-                colors-plugin $ use-modal (>> states :colors)
+                colors-plugin $ respo-alerts.core/use-modal-with (>> states :colors)
                   {} (:title "|select color type")
                     :render $ fn (on-close)
                       list->
@@ -158,7 +158,8 @@
                                   on-close d!
                                   , &unit
                               :display info
-                more-actions-plugin $ use-modal-menu (>> states :more)
+                  , modal-state-op
+                more-actions-plugin $ respo-alerts.core/use-modal-menu-with (>> states :more)
                   {} (:title |actions) (:items actions)
                     :on-result $ fn (result d!)
                       if (nil? result) &unit $ match result
@@ -171,6 +172,7 @@
                             :reset-color-type $ d! $ app.schema/Op :reset-color-type
                             _ &unit
                         _ $ raise |expected-modal-menu-item
+                  , modal-state-op
               div
                 {} $ :class-name $ str-spaced css/global css/row-middle css-controller
                 span
@@ -211,7 +213,7 @@
                   comp-shapes-list (:shapes store) (:current-focus store)
                   <> |
           :examples $ []
-          :schema $ quote $ Fn app.schema/Store (-> respo.schema/Component) (:features :state)
+          :schema $ quote $ Fn app.schema/Store (-> respo.schema/Component) (:features :io :state) (:open :decode)
         'comp-shapes-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-shapes-list (shapes focused-id)
             list->
@@ -286,6 +288,11 @@
             match i (0 |white) (1 |red) (2 |green) (3 |blue) (4 |#ff0) (5 |#f0f) (6 |#0ff) (_ |black)
           :examples $ []
           :schema $ quote $ Fn Number (-> String)
+        'modal-state-op $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn modal-state-op (cursor state)
+            app.schema/Op :states cursor $ decode-map-as state $ Map Tag Bool
+          :examples $ []
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> app.schema/Op) (:open :decode)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.comp.controller
           :require (respo-ui.core :as ui)
@@ -398,7 +405,7 @@
                 js/console.warn "|unknown scene op" op
             , &unit
           :examples $ []
-          :schema $ quote $ Fn Operation Payload (-> Unit) (:generics Operation Payload) (:features :js-ffi :state)
+          :schema $ quote $ Fn Operation Payload (-> Unit) (:generics Operation Payload) (:features :js-ffi :state) (:open :decode)
         'dispatch-view! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch-view! (raw)
             match (try-decode-map-as raw schema/Op)
@@ -440,7 +447,7 @@
           :schema $ quote respo.dom/DomElement
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors)
+            if (js-nullish? build-errors)
               do (remove-watch! *store :change) (respo/clear-cache!)
                 add-watch! *store :change $ fn (v _p) (render-app!)
                 replace-control-loop! 10 on-control-event
