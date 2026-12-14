@@ -23,48 +23,47 @@
                       focused-id $ .unwrap $ :current-focus store
                     group ({})
                       comp-drag-point
-                        {} $ :position $ :p0 focused
+                        drag-point-props $ :p0 focused
                         fn (p d!)
-                          d! :move-point $ app.schema/MovePoint :id focused-id :point (app.schema/VertexSlot :p0) :position p
+                          d! (DispatchOp :action :move-point)
+                            any:box $ app.schema/MovePoint :id focused-id :point (app.schema/VertexSlot :p0) :position p
                       comp-drag-point
-                        {} $ :position $ :p1 focused
+                        drag-point-props $ :p1 focused
                         fn (p d!)
-                          d! :move-point $ app.schema/MovePoint :id focused-id :point (app.schema/VertexSlot :p1) :position p
+                          d! (DispatchOp :action :move-point)
+                            any:box $ app.schema/MovePoint :id focused-id :point (app.schema/VertexSlot :p1) :position p
                       comp-drag-point
-                        {} $ :position $ :p2 focused
+                        drag-point-props $ :p2 focused
                         fn (p d!)
-                          d! :move-point $ app.schema/MovePoint :id focused-id :point (app.schema/VertexSlot :p2) :position p
+                          d! (DispatchOp :action :move-point)
+                            any:box $ app.schema/MovePoint :id focused-id :point (app.schema/VertexSlot :p2) :position p
                       comp-hint-line focused
           :examples $ []
-          :schema $ quote $ Fn app.schema/Store
-            -> $ Map Tag Dynamic
-            :features :io :js-ffi :state
+          :schema $ quote $ Fn app.schema/Store (-> SceneTree) (:features :io :js-ffi :state)
         'comp-hint-line $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-hint-line (shape)
             object $ hint-line-options shape
           :examples $ []
-          :schema $ quote $ Fn app.schema/Shape
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn app.schema/Shape (-> SceneTree) (:features :js-ffi)
         'hint-line-options $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn hint-line-options (shape)
-            {} (:draw-mode :line-loop)
-              :vertex-shader $ inline-shader |line.vert
-              :fragment-shader $ inline-shader |line.frag
-              :points $ []
+            assoc
+              object-spec :line-loop (inline-shader |line.vert) (inline-shader |line.frag)
+              , :points $ Some $ []
                 &v+ (:p0 shape) ([] 0 2 0)
                 &v+ (:p1 shape) ([] 0 2 0)
                 &v+ (:p2 shape) ([] 0 2 0)
           :examples $ []
-          :schema $ quote $ Fn app.schema/Shape
-            -> $ Map Tag app.schema/MeshField
+          :schema $ quote $ Fn app.schema/Shape (-> ObjectSpec)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.comp.container
           :require
             app.config :refer $ inline-shader
-            triadica.alias :refer $ object group
+            triadica.alias :refer $ object group object-spec ObjectSpec
+            triadica.global :refer $ SceneTree DispatchOp
             triadica.comp.axis :refer $ comp-axis
             app.comp.landscape :refer $ comp-landscape
-            triadica.comp.drag-point :refer $ comp-drag-point
+            triadica.comp.drag-point :refer $ comp-drag-point drag-point-props
             triadica.vector :refer $ &v+
             app.updater :refer $ focused-shape
     'app.comp.controller $ %{} 'FileEntry
@@ -162,16 +161,19 @@
                 more-actions-plugin $ respo-alerts.core/use-modal-menu-with (>> states :more)
                   {} (:title |actions) (:items actions)
                     :on-result $ fn (result d!)
-                      if (nil? result) &unit $ match result
-                        (:item value label)
-                          match (decode-map-as value 'Tag)
-                            :delete $ match (:current-focus store)
-                              (:none) &unit
-                              (:some id)
-                                d! $ app.schema/Op :delete-shape id
-                            :reset-color-type $ d! $ app.schema/Op :reset-color-type
-                            _ &unit
-                        _ $ raise |expected-modal-menu-item
+                      hint-fn $ Fn (JsNullish respo-alerts.schema/MenuItem)
+                        Fn app.schema/Op $ -> Unit
+                        -> Unit
+                      if (js-nullish? result) &unit $ match result $
+                        :item value label
+                        match
+                          decode-map-as value $ quote Tag
+                          :delete $ match (:current-focus store)
+                            (:none) &unit
+                            (:some id)
+                              d! $ app.schema/Op :delete-shape id
+                          :reset-color-type $ d! $ app.schema/Op :reset-color-type
+                          _ &unit
                   , modal-state-op
               div
                 {} $ :class-name $ str-spaced css/global css/row-middle css-controller
@@ -211,9 +213,9 @@
                 .render more-actions-plugin
                 if show-list?
                   comp-shapes-list (:shapes store) (:current-focus store)
-                  <> |
+                  , nil
           :examples $ []
-          :schema $ quote $ Fn app.schema/Store (-> respo.schema/Component) (:features :io :state) (:open :decode)
+          :schema $ quote $ Fn app.schema/Store (-> respo.schema/Component) (:features :io :js-ffi :state) (:open :decode)
         'comp-shapes-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-shapes-list (shapes focused-id)
             list->
@@ -235,6 +237,9 @@
                           {} $ :background-color $ hsl 200 0 90
                           {}
                         :on-click $ fn (e d!)
+                          hint-fn $ Fn respo.schema/RespoEvent
+                            Fn app.schema/Op $ -> Unit
+                            -> Unit
                           d! $ app.schema/Op :focus-to shape-id
                       <>
                         str $ :index shape
@@ -251,11 +256,10 @@
           :schema $ quote String
         'css-color-sample $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-color-sample
-            {} $ |$0 $ merge ui/center
-              {} (:width 20) (:height 20) (:border-radius |4px) (:color :white)
-                :border $ str "|1px solid " $ hsl 0 0 90
-                :font-size 10
-                :text-shadow $ str "|0 0 2px black"
+            {} $ |$0 $ {} (:display |flex) (:flex-direction |column) (:justify-content |center) (:align-items |center) (:width 20) (:height 20) (:border-radius |4px) (:color :white)
+              :border $ str "|1px solid " $ hsl 0 0 90
+              :font-size 10
+              :text-shadow "|0 0 2px black"
           :examples $ []
           :schema $ quote String
         'css-controller $ %{} 'CodeEntry (:doc |)
@@ -265,8 +269,7 @@
           :schema $ quote String
         'css-shape $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-shape
-            {} $ |$0 $ merge ui/row-middle
-              {} (:color :black) (:line-height |24px) (:padding "|4px 8px") (:cursor :pointer)
+            {} $ |$0 $ {} (:display :flex) (:align-items :center) (:justify-content :flex-start) (:flex-direction :row) (:color :black) (:line-height |24px) (:padding "|4px 8px") (:cursor :pointer)
           :examples $ []
           :schema $ quote String
         'css-shapes-list $ %{} 'CodeEntry (:doc |)
@@ -292,7 +295,7 @@
           :code $ quote $ defn modal-state-op (cursor state)
             app.schema/Op :states cursor $ decode-map-as state $ Map Tag Bool
           :examples $ []
-          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> app.schema/Op) (:open :decode)
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map respo.schema/CoordKey respo-alerts.schema/StateValue) (-> app.schema/Op) (:open :decode)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.comp.controller
           :require (respo-ui.core :as ui)
@@ -316,8 +319,7 @@
                   shape-list $ .to-list $ .distinct-values shapes
                 object $ landscape-options shape-list
           :examples $ []
-          :schema $ quote $ Fn (Map String app.schema/Shape)
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map String app.schema/Shape) (-> SceneTree) (:features :js-ffi)
         'landscape-colors $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn landscape-colors (shape-list)
             concat & $ map shape-list $ fn (shape)
@@ -327,14 +329,13 @@
             -> $ List Number
         'landscape-options $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn landscape-options (shape-list)
-            {} (:draw-mode :triangles)
-              :vertex-shader $ inline-shader |shape.vert
-              :fragment-shader $ inline-shader |shape.frag
-              :points $ landscape-vertices shape-list
-              :attributes $ {} $ :color_index (landscape-colors shape-list)
+            ->
+              object-spec :triangles (inline-shader |shape.vert) (inline-shader |shape.frag)
+              assoc :points $ Some $ landscape-vertices shape-list
+              assoc :attributes $ Some $ {}
+                :color_index $ landscape-colors shape-list
           :examples $ []
-          :schema $ quote $ Fn (List app.schema/Shape)
-            -> $ Map Tag app.schema/MeshField
+          :schema $ quote $ Fn (List app.schema/Shape) (-> ObjectSpec)
         'landscape-vertices $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn landscape-vertices (shape-list)
             concat & $ map shape-list shape-vertices
@@ -351,7 +352,8 @@
         :code $ quote $ ns app.comp.landscape
           :require
             app.config :refer $ inline-shader
-            triadica.alias :refer $ object group
+            triadica.alias :refer $ object group object-spec ObjectSpec
+            triadica.global :refer $ SceneTree
     'app.config $ %{} 'FileEntry
       :defs $ {} $ 'inline-shader
         %{} 'CodeEntry (:doc |)
@@ -379,14 +381,16 @@
           :code $ quote $ defn apply-op! (action)
             let
                 store @*store
-                op-id $ expect-string |nanoid $ nanoid
+                gen-id $ js-cast nanoid $ Fn (-> String)
+                op-id $ gen-id
                 next $ updater store action op-id
               when
                 not $ identical? next store
                 reset! *store next
+                render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/Op (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'canvas $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def canvas
             .unwrap $ query-selector |canvas
@@ -394,31 +398,31 @@
           :schema $ quote js-ffi.browser/DomElementHost
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op data)
-            if (list? op)
-              apply-op! $ schema/Op :states
-                decode-map-as op $ List respo.schema/CoordKey
-                decode-map-as data $ Map Tag Bool
-              if (tag? op)
-                match (decode-map-as op 'Tag)
-                  :move-point $ apply-op! $ schema/Op :move-point (decode-map-as data schema/MovePoint)
-                  _ $ js/console.warn "|unknown scene op" op
-                js/console.warn "|unknown scene op" op
+            match op
+              (:action tag)
+                if (= tag :move-point)
+                  match (any:downcast data schema/MovePoint)
+                    (:some mp)
+                      apply-op! $ schema/Op :move-point mp
+                    (:none) (js/console.warn "|invalid move-point payload" data)
+                  js/console.warn "|unknown scene op" op
+              (:state cursor)
+                match
+                  any:downcast data $ Map Tag Bool
+                  (:some st)
+                    apply-op! $ schema/Op :states
+                      map cursor $ fn (k)
+                        hint-fn $ Fn Tag $ -> respo.schema/CoordKey
+                        , k
+                      , st
+                  (:none) (js/console.warn "|invalid state payload" data)
             , &unit
           :examples $ []
-          :schema $ quote $ Fn Operation Payload (-> Unit) (:generics Operation Payload) (:features :js-ffi :state) (:open :decode)
+          :schema $ quote $ Fn DispatchOp Any (-> Unit) (:features :io :js-ffi :state)
         'dispatch-view! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn dispatch-view! (raw)
-            match (try-decode-map-as raw schema/Op)
-              (:ok op) (apply-op! op)
-              (:err _)
-                match raw
-                  (:states cursor data)
-                    apply-op! $ schema/Op :states
-                      decode-map-as cursor $ List respo.schema/CoordKey
-                      decode-map-as data $ Map Tag Bool
-                  _ $ raise |expected-respo-action
+          :code $ quote $ defn dispatch-view! (op) (apply-op! op)
           :examples $ []
-          :schema $ quote $ Fn Raw (-> Unit) (:generics Raw) (:features :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             if dev? $ calcit.js/load-console-formatter!
@@ -434,7 +438,6 @@
             render-app!
             render-control!
             start-control-loop! 10 on-control-event
-            add-watch! *store :change $ fn (v _p) (render-app!)
             calcit.js/set! js/window.onresize $ fn (event) (reset-canvas-size! canvas) (render-app!)
             setup-mouse-events! canvas
             , &unit
@@ -448,14 +451,16 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *store :change) (respo/clear-cache!)
-                add-watch! *store :change $ fn (v _p) (render-app!)
-                replace-control-loop! 10 on-control-event
+              do (respo/clear-cache!) (replace-control-loop! 10 on-control-event)
                 calcit.js/set! js/window.onresize $ fn (event) (reset-canvas-size! canvas) (render-app!)
                 setup-mouse-events! canvas
                 render-app!
-                hud! |ok~ |OK
-              hud! |error build-errors
+                let
+                    hud-ok! $ js-cast hud! $ Fn String String (-> Unit)
+                  hud-ok! |ok~ |OK
+              let
+                  hud-err! $ js-cast hud! $ Fn String (JsNullish JsObject) (-> Unit)
+                hud-err! |error build-errors
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -468,7 +473,7 @@
               , dispatch-view!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.main
           :require (|./calcit.build-errors :default build-errors) (|bottom-tip :default hud!)
@@ -477,7 +482,7 @@
             respo.core :as respo
             touch-control.core :refer $ render-control! start-control-loop! replace-control-loop!
             triadica.core :refer $ handle-key-event on-control-event load-objects! paint-canvas! handle-screen-click! setup-mouse-events! reset-canvas-size!
-            triadica.global :refer $ *gl-context *uniform-data
+            triadica.global :refer $ *gl-context *uniform-data DispatchOp
             triadica.hud :refer $ inject-hud!
             app.comp.container :refer $ comp-container
             app.comp.controller :refer $ comp-controller
