@@ -150,7 +150,7 @@
                               {}
                                 :style $ {} $ :cursor :pointer
                                 :on-click $ fn (e d!)
-                                  hint-fn $ Fn respo.schema/RespoEvent
+                                  fn-type $ Fn respo.schema/RespoEvent
                                     Fn app.schema/Op $ -> Unit
                                     -> Unit
                                   d! $ app.schema/Op :color-type $ :value info
@@ -161,7 +161,7 @@
                 more-actions-plugin $ respo-alerts.core/use-modal-menu-with (>> states :more)
                   {} (:title |actions) (:items actions)
                     :on-result $ fn (result d!)
-                      hint-fn $ Fn (JsNullish respo-alerts.schema/MenuItem)
+                      fn-type $ Fn (JsNullish respo-alerts.schema/MenuItem)
                         Fn app.schema/Op $ -> Unit
                         -> Unit
                       if (js-nullish? result) &unit $ match result $
@@ -180,7 +180,7 @@
                 span
                   {} (:class-name css-action) (:style ui/row-middle)
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/Op $ -> Unit
                         -> Unit
                       .show colors-plugin d!
@@ -204,7 +204,7 @@
                     d! $ app.schema/Op :reset-color-type
                 span $ {} (:class-name css-action) (:inner-text |more...)
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op $ -> Unit
                       -> Unit
                     .show more-actions-plugin d!
@@ -223,7 +223,7 @@
               ->
                 .to-list $ .distinct-values shapes
                 .sort-by $ fn (shape)
-                  hint-fn $ Fn Shape $ -> Number
+                  fn-type $ Fn Shape $ -> Number
                   :index shape
                 map $ fn (shape)
                   let
@@ -237,7 +237,7 @@
                           {} $ :background-color $ hsl 200 0 90
                           {}
                         :on-click $ fn (e d!)
-                          hint-fn $ Fn respo.schema/RespoEvent
+                          fn-type $ Fn respo.schema/RespoEvent
                             Fn app.schema/Op $ -> Unit
                             -> Unit
                           d! $ app.schema/Op :focus-to shape-id
@@ -357,12 +357,13 @@
     'app.config $ %{} 'FileEntry
       :defs $ {} $ 'inline-shader
         %{} 'CodeEntry (:doc |)
-          :code $ quote $ defmacro inline-shader (file) (println "|inline shader file:" file)
-            read-file $ str |shaders/ file
+          :code $ quote $ defmacro inline-shader (file)
+            let
+                p $ str |shaders/ file
+              quasiquote $ include-text ~p
           :examples $ []
           :schema $ quote $ Macro Syntax
             -> $ Expr String
-            :capabilities :fs-read :log
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.config
     'app.main $ %{} 'FileEntry
@@ -412,7 +413,7 @@
                   (:some st)
                     apply-op! $ schema/Op :states
                       map cursor $ fn (k)
-                        hint-fn $ Fn Tag $ -> respo.schema/CoordKey
+                        fn-type $ Fn Tag $ -> respo.schema/CoordKey
                         , k
                       , st
                   (:none) (js/console.warn "|invalid state payload" data)
@@ -625,7 +626,7 @@
             :code $ quote $ let
                 initial $ updater schema/store (schema/Op :new-shape schema/shape) |triangle
                 move $ fn (db slot point)
-                  hint-fn $ Fn schema/Store schema/VertexSlot (List Number) (-> schema/Store)
+                  fn-type $ Fn schema/Store schema/VertexSlot (List Number) (-> schema/Store)
                   updater db
                     schema/Op :move-point $ schema/MovePoint :id |triangle :point slot :position point
                     , |drag
