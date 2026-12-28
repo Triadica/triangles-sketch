@@ -1,10 +1,10 @@
 
-{} (:calcit-version |0.76.0)
+{} (:calcit-version |>=0.80.6)
   :version |0.0.1
-  :dependencies $ {} (|Respo/alerts.calcit |0.14.33)
-    |Respo/reel.calcit |0.11.32
-    |Respo/respo-ui.calcit |0.16.26
-    |Respo/respo.calcit |0.20.24
-    |Triadica/touch-control |0.0.67
-    |Triadica/triadica-space |0.0.71
-    |calcit-lang/js-ffi |0.2.55
+  :dependencies $ {} (|Respo/alerts.calcit |0.15.0)
+    |Respo/reel.calcit |0.12.0
+    |Respo/respo-ui.calcit |0.17.0
+    |Respo/respo.calcit |0.21.1
+    |Triadica/touch-control |0.0.68
+    |Triadica/triadica-space |0.1.0
+    |calcit-lang/js-ffi |0.2.57
